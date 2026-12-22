@@ -1182,7 +1182,8 @@ local function startMainScript()
     }
     getgenv()._SOI = SOI_API
 
-    -- HUD GUI — Rayfield'ın üstünde, her zaman görünür
+    -- HUD GUI — сканер состояния поверх интерфейса, можно скрыть
+    local hudSetVisible
     local function buildHUD()
         local old = game:GetService("CoreGui"):FindFirstChild("SOI_HUD")
         if old then old:Destroy() end
@@ -1204,19 +1205,39 @@ local function startMainScript()
 
         -- Title bar
         local title = Instance.new("TextLabel", frame)
-        title.Size = UDim2.new(1,-8,0,20); title.Position = UDim2.new(0,4,0,4)
+        title.Size = UDim2.new(1,-64,0,20); title.Position = UDim2.new(0,4,0,4)
         title.BackgroundTransparency = 1; title.TextXAlignment = Enum.TextXAlignment.Left
         title.Text = "◈ СКАНЕР СОСТОЯНИЯ"; title.TextSize = 11
         title.Font = Enum.Font.GothamBold; title.TextColor3 = Color3.fromRGB(100,160,255)
 
         -- Strategy badge
         local badge = Instance.new("TextLabel", frame)
-        badge.Size = UDim2.new(0,80,0,16); badge.Position = UDim2.new(1,-84,0,5)
+        badge.Size = UDim2.new(0,62,0,16); badge.Position = UDim2.new(1,-88,0,5)
         badge.BackgroundColor3 = Color3.fromRGB(30,60,140); badge.BackgroundTransparency = 0.2
-        badge.BorderSizePixel = 0; badge.Text = "СКАНИРОВАНИЕ..."
-        badge.TextSize = 9; badge.Font = Enum.Font.GothamBold
+        badge.BorderSizePixel = 0; badge.Text = "СКАН..."
+        badge.TextSize = 8; badge.Font = Enum.Font.GothamBold
         badge.TextColor3 = Color3.fromRGB(255,255,255)
         Instance.new("UICorner", badge).CornerRadius = UDim.new(0,4)
+
+        -- Кнопка «свернуть» в заголовке
+        local hideBtn = Instance.new("TextButton", frame)
+        hideBtn.Size = UDim2.new(0, 20, 0, 18); hideBtn.Position = UDim2.new(1, -24, 0, 4)
+        hideBtn.BackgroundColor3 = Color3.fromRGB(30, 40, 70); hideBtn.BackgroundTransparency = 0.15
+        hideBtn.BorderSizePixel = 0; hideBtn.AutoButtonColor = true
+        hideBtn.Text = "–"; hideBtn.TextSize = 14; hideBtn.Font = Enum.Font.GothamBold
+        hideBtn.TextColor3 = Color3.fromRGB(180, 200, 255)
+        Instance.new("UICorner", hideBtn).CornerRadius = UDim.new(0, 4)
+
+        -- Маленькая кнопка «развернуть», когда сканер скрыт
+        local openBtn = Instance.new("TextButton", gui)
+        openBtn.Size = UDim2.new(0, 104, 0, 28); openBtn.Position = UDim2.new(0, 8, 0, 8)
+        openBtn.BackgroundColor3 = Color3.fromRGB(8, 8, 14); openBtn.BackgroundTransparency = 0.08
+        openBtn.BorderSizePixel = 0; openBtn.AutoButtonColor = true
+        openBtn.Text = "◈ Скан"; openBtn.TextSize = 11; openBtn.Font = Enum.Font.GothamBold
+        openBtn.TextColor3 = Color3.fromRGB(100, 160, 255); openBtn.Visible = false
+        Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 8)
+        local openStroke = Instance.new("UIStroke", openBtn)
+        openStroke.Color = Color3.fromRGB(60, 120, 255); openStroke.Thickness = 1.5; openStroke.Transparency = 0.4
 
         -- Divider
         local div = Instance.new("Frame", frame)
@@ -1301,10 +1322,35 @@ local function startMainScript()
             lblStrat.TextColor3 = stratColor
         end
 
-        return updateHUD, pulse
+        local function applyVisible(v)
+            v = v and true or false
+            frame.Visible = v
+            openBtn.Visible = not v
+        end
+
+        hideBtn.Activated:Connect(function()
+            if hudSetVisible then hudSetVisible(false) end
+        end)
+        openBtn.Activated:Connect(function()
+            if hudSetVisible then hudSetVisible(true) end
+        end)
+
+        return updateHUD, pulse, applyVisible
     end
 
-    local updateHUD, pulseHUD = buildHUD()
+    local updateHUD, pulseHUD, applyHudVisible = buildHUD()
+
+    -- Видимость сканера: кнопка «–» на панели, кнопка «◈ Скан» и переключатель в меню
+    local E
+    local hudVisible = true
+    local function setHudVisible(v)
+        v = v and true or false
+        if hudVisible == v then return end
+        hudVisible = v
+        applyHudVisible(v)
+        if E and E.ShowHUD then E.ShowHUD:Set(v) end
+    end
+    hudSetVisible = setHudVisible
 
     -- Background scanner loop
     task.spawn(function()
@@ -2272,7 +2318,7 @@ local function startMainScript()
         KeySystem        = false,
     })
 
-    local E = {}
+    E = {}
     local applying = false
 
     local function opt1(v)
@@ -2397,6 +2443,17 @@ local function startMainScript()
     MainTab:CreateButton({ Name = "Остановить всё (Выключено)", Callback = function() applyMode("Выключено") end })
     MainTab:CreateButton({ Name = "Включить «Сбалансированный»", Callback = function() applyMode("Сбалансированный") end })
     MainTab:CreateButton({ Name = "Включить «Агрессивный»", Callback = function() applyMode("Агрессивный") end })
+    MainTab:CreateSection("Сканер состояния")
+    E.ShowHUD = MainTab:CreateToggle({
+        Name = "Показывать сканер состояния",
+        CurrentValue = true,
+        Flag = "ShowHUD",
+        Callback = function(v)
+            hudVisible = v and true or false
+            applyHudVisible(hudVisible)
+        end,
+    })
+    MainTab:CreateParagraph({ Title = "Как скрыть сканер", Content = "Нажми «–» в правом верхнем углу панели сканера — останется маленькая кнопка «◈ Скан». Нажми на неё, чтобы вернуть панель. Также сканер скрывается этим переключателем." })
     MainTab:CreateSection("Что делает каждый режим")
     MainTab:CreateParagraph({ Title = "Выключено", Content = "Полностью останавливает всю автоматизацию. Скрипт перестаёт нажимать кнопки и отправлять запросы." })
     MainTab:CreateParagraph({ Title = "Свой (ручной)", Content = "Ничего не меняет: все переключатели на вкладках «Автоматизация» и «Исследования» настраиваются вручную. При изменении любого переключателя режим сам переключится сюда." })
