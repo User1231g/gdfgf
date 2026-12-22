@@ -1996,6 +1996,14 @@ local function startMainScript()
         return TECH_CATEGORY[base] or "other"
     end
 
+    -- Разведка не используется: Intel I/II/III (и любые похожие) никогда не покупаем и не изучаем
+    local function isIntelTech(techName)
+        local name = tostring(techName or "")
+        local low = string.lower(name)
+        if low:find("intel", 1, true) or low:find("развед", 1, true) then return true end
+        return getTechCategory(name) == "intel"
+    end
+
     -- ROI: Bu tech'in getirisi ne kadar?
     -- Düşük tier + düşük fiyat + yüksek etki = yüksek ROI
     local function calcROI(nd, price, tier, category, snap, money)
@@ -2127,6 +2135,7 @@ local function startMainScript()
         -- Önce: satın alınmış ama araştırılmamış tech'leri başlat (ücretsiz)
         for _, nd in ipairs(techsF:GetChildren()) do
             if free <= 0 then break end
+            if isIntelTech(nd.Name) then continue end
             if nd:GetAttribute("purchased") == true and
                not techDone(nd) and not techInProg(nd) and not slotted[nd] then
                 safeFire(StartResearch, nd)
@@ -2150,6 +2159,7 @@ local function startMainScript()
         local bestPerBase = {}
 
         for _, nd in ipairs(techsF:GetChildren()) do
+            if isIntelTech(nd.Name) then continue end
             if techDone(nd) or techInProg(nd) or slotted[nd] then continue end
             if nd:GetAttribute("purchased") == true then continue end
             if not prereqMet(c, nd.Name) then continue end
@@ -2577,6 +2587,7 @@ local function startMainScript()
     ResTab:CreateParagraph({ Title = "Оборона", Content = "Укрепления · броня пехоты · ПТО · поддержка · пехотное оружие · промышленность" })
     ResTab:CreateParagraph({ Title = "Баланс", Content = "Пехотное оружие · атака пехоты · промышленность · поддержка · ПТО · укрепления" })
     ResTab:CreateLabel("Технологии выбранного направления получают +1000 к приоритету (ROI).")
+    ResTab:CreateLabel("Разведка (Intel I, II, III) никогда не покупается и не изучается.")
 
     -- ── Помощь ───────────────────────────────────────────────────
     local HelpTab = Window:CreateTab("Помощь", 0)
